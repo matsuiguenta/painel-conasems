@@ -237,8 +237,10 @@ valores, gravada em `dados/producao_ultima_valida.json`. Se ainda não houver es
 arquivo nem dados anteriores válidos, consulta a série histórica oficial
 (`producao.php?option=medianovo`) e recupera a última competência com valores.
 A tela mostra um aviso com a competência solicitada e a competência exibida.
-Assim que a fonte publicar os números, a coleta seguinte volta a usar a
-competência nova automaticamente.
+O aviso aparece na primeira exibição do slide, pode ser fechado pelo botão × e
+sai sozinho quando o slide volta na rotação seguinte. Cada recarga da página
+mostra o aviso uma vez. Assim que a fonte publicar os números, a coleta seguinte
+volta a usar a competência nova automaticamente.
 
 ### Funcionamento offline
 

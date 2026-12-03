@@ -30,6 +30,9 @@
   let ultimoGeradoEm = null;
   let usandoCache = false;
   let assinaturaTelas = '';
+  let avisoProducaoChave = '';
+  let avisoProducaoDispensado = false;
+  let aparicoesProducaoAps = 0;
 
   const reduzirMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -406,6 +409,13 @@
   function telaProducaoAps() {
     const p = aps().producao;
     if (!p) return semDados('produção da APS');
+
+    const chaveAviso = `${p.refSolicitada || ''}|${p.ref || ''}`;
+    if (chaveAviso !== avisoProducaoChave) {
+      avisoProducaoChave = chaveAviso;
+      avisoProducaoDispensado = false;
+      aparicoesProducaoAps = 0;
+    }
     const itens = [
       { rotulo: 'Consultas médicas', valor: p.medico, hab: p.porHab?.medico, icone: 'coracao', destaque: 'destaque-azul' },
       { rotulo: 'Consultas de enfermagem', valor: p.enfermeiro, hab: p.porHab?.enfermeiro, icone: 'atividade', destaque: 'destaque-verde' },
@@ -452,8 +462,8 @@
             formato: (v) => `${nf2.format(v)} por hab.`,
             maximo: Math.max(...porHabitante.map((x) => x.valor), 0.01),
           })}
-          ${p.retida
-            ? `<div class="nota" style="color:#b45309">${ic('alerta')} Competência ${esc(p.refSolicitada || 'atual')} ainda sem dados no SIAPS. Exibindo ${esc(p.ref || '—')}, a última com valores.</div>`
+          ${p.retida && !avisoProducaoDispensado
+            ? `<div class="nota nota-aviso" data-aviso-producao>${ic('alerta')}<span>Competência ${esc(p.refSolicitada || 'atual')} ainda sem dados no SIAPS. Exibindo ${esc(p.ref || '—')}, a última com valores.</span><button type="button" class="nota-fechar" data-fechar-aviso aria-label="Fechar aviso" title="Fechar aviso">${ic('fechar')}</button></div>`
             : ''}
           <div class="nota" style="margin-top:auto">${ic('documento')} Indicadores calculados pelo SIAPS a partir da produção aprovada e da população estimada do município.</div>
         </article>
@@ -1203,6 +1213,18 @@
     }, ms);
   }
 
+  function dispensarAvisoProducao() {
+    avisoProducaoDispensado = true;
+    palco.querySelectorAll('[data-aviso-producao]').forEach((aviso) => {
+      if (reduzirMovimento) {
+        aviso.remove();
+        return;
+      }
+      aviso.classList.add('saindo');
+      setTimeout(() => aviso.remove(), 260);
+    });
+  }
+
   function mostrar(novoIndice) {
     if (!slides.length) return;
     indice = ((novoIndice % slides.length) + slides.length) % slides.length;
@@ -1224,7 +1246,13 @@
     [...pontosEl.querySelectorAll('.ponto')].forEach((ponto, i) => ponto.classList.toggle('ativo', i === indice));
 
     const slideAtual = palco.querySelectorAll('.slide')[indice];
-    if (slideAtual) animarContadores(slideAtual);
+    if (slideAtual) {
+      if (slideAtual.dataset.tela === 'producao-aps') {
+        aparicoesProducaoAps += 1;
+        if (aparicoesProducaoAps >= 2) dispensarAvisoProducao();
+      }
+      animarContadores(slideAtual);
+    }
 
     pausado = false;
     atualizarBotaoPausa();
@@ -1417,6 +1445,13 @@
     pontosEl.addEventListener('click', (evento) => {
       const botao = evento.target.closest('[data-ir]');
       if (botao) mostrar(Number(botao.dataset.ir));
+    });
+
+    palco.addEventListener('click', (evento) => {
+      if (!evento.target.closest('[data-fechar-aviso]')) return;
+      evento.preventDefault();
+      evento.stopPropagation();
+      dispensarAvisoProducao();
     });
 
     palco.addEventListener('mouseenter', () => { if (!pausado) alternarPausa(); });

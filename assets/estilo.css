@@ -769,6 +769,37 @@ body {
 }
 .nota .icone { width: .9rem; height: .9rem; margin-top: .1rem; flex: none; }
 
+.nota-aviso {
+  margin-top: .45rem;
+  padding: .4rem .55rem;
+  border: 1px solid #fde68a;
+  border-radius: .55rem;
+  background: #fffbeb;
+  color: #b45309;
+  align-items: center;
+  transition: opacity .25s ease, transform .25s ease;
+}
+.nota-aviso .icone { margin-top: 0; }
+.nota-aviso.saindo { opacity: 0; transform: translateY(-4px); }
+.nota-aviso .nota-fechar {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: .7;
+}
+.nota-aviso .nota-fechar:hover,
+.nota-aviso .nota-fechar:focus-visible { opacity: 1; background: rgba(180, 83, 9, .12); outline: none; }
+.nota-aviso .nota-fechar .icone { width: .8rem; height: .8rem; }
+
 .pilula {
   display: inline-flex;
   align-items: center;

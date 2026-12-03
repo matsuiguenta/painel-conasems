@@ -186,7 +186,9 @@ recente com os cinco totais preenchidos. A tela passa a mostrar:
 - `producao.retida` = `true`, usado para exibir o aviso na tela.
 
 Nenhum valor é inventado: os números continuam sendo os publicados pelo SIAPS na
-última competência válida. O aviso permanece até a fonte publicar a produção nova.
+última competência válida. O aviso aparece na primeira exibição do slide, pode ser
+fechado pelo botão × e sai sozinho quando o slide volta na rotação seguinte. Cada
+recarga da página mostra o aviso uma vez.
 
 ---
 

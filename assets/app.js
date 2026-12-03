@@ -452,6 +452,9 @@
             formato: (v) => `${nf2.format(v)} por hab.`,
             maximo: Math.max(...porHabitante.map((x) => x.valor), 0.01),
           })}
+          ${p.retida
+            ? `<div class="nota" style="color:#b45309">${ic('alerta')} Competência ${esc(p.refSolicitada || 'atual')} ainda sem dados no SIAPS. Exibindo ${esc(p.ref || '—')}, a última com valores.</div>`
+            : ''}
           <div class="nota" style="margin-top:auto">${ic('documento')} Indicadores calculados pelo SIAPS a partir da produção aprovada e da população estimada do município.</div>
         </article>
 

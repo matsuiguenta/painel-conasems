@@ -170,6 +170,24 @@ Arquivo: `assets/app.js` → `telaProducaoAps()`.
 
 Os valores "por habitante" vêm prontos do SIAPS. O painel não recalcula população.
 
+### 6.1 Competência sem produção
+
+Quando o SIAPS abre uma competência nova antes de carregar a produção, os campos
+`producao.*` chegam com valor zero. O coletor verifica os cinco totais
+(`atendimentoMedico`, `atendimentoEnfermeiro`, `atendimentoOdontologico`,
+`procedimentos`, `visitasDomiciliares`). Se todos forem zero, reaproveita a
+última competência com valores, guardada em `dados/producao_ultima_valida.json`
+(ou no payload anterior). Se nenhum dos dois tiver valores, consulta a série
+histórica oficial `producao.php?option=medianovo` e usa a competência mais
+recente com os cinco totais preenchidos. A tela passa a mostrar:
+
+- `producao.ref` = competência exibida (a última com valores);
+- `producao.refSolicitada` = competência que veio zerada;
+- `producao.retida` = `true`, usado para exibir o aviso na tela.
+
+Nenhum valor é inventado: os números continuam sendo os publicados pelo SIAPS na
+última competência válida. O aviso permanece até a fonte publicar a produção nova.
+
 ---
 
 ## 7. Tela 4 — Financiamento da APS

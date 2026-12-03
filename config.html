@@ -111,13 +111,13 @@
   .cartao-sub { font-size: .72rem; color: var(--texto-suave); margin-top: .1rem; }
   .campo { display: flex; flex-direction: column; gap: .35rem; }
   .campo label { font-size: .7rem; font-weight: 700; color: #475569; letter-spacing: .01em; }
-  .campo input[type="text"], .campo input[type="password"] {
+  .campo input[type="text"], .campo input[type="password"], .campo input[type="number"] {
     width: 100%; min-height: 2.9rem; padding: .65rem .8rem;
     border: 1px solid #d7e3f5; border-radius: .7rem; background: #fbfdff;
     font-family: inherit; font-size: .86rem; color: var(--texto); outline: none;
     transition: border-color .18s ease, box-shadow .18s ease;
   }
-  .campo input[type="text"]:focus, .campo input[type="password"]:focus { border-color: #8bb8f5; box-shadow: 0 0 0 4px rgba(5,89,191,.1); background: #fff; }
+  .campo input[type="text"]:focus, .campo input[type="password"]:focus, .campo input[type="number"]:focus { border-color: #8bb8f5; box-shadow: 0 0 0 4px rgba(5,89,191,.1); background: #fff; }
   .ajuda { font-size: .68rem; color: var(--texto-fraco); line-height: 1.45; }
   .selecionado {
     display: flex; align-items: center; gap: .7rem; flex-wrap: wrap;
@@ -390,6 +390,24 @@
             tela para ocultá-la da rotação. Pelo menos uma tela deve permanecer ativa.</span>
         </section>
 
+        <section class="cartao">
+          <div class="cartao-topo">
+            <div class="icone-caixa">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+            </div>
+            <div>
+              <div class="cartao-titulo">Atualização automática</div>
+              <div class="cartao-sub">Intervalo entre coletas dos Painéis CONASEMS</div>
+            </div>
+          </div>
+
+          <div class="campo">
+            <label for="intervalo">Intervalo (minutos)</label>
+            <input type="number" id="intervalo" name="intervalo" min="5" max="1440" step="1" inputmode="numeric">
+            <span class="ajuda">Entre 5 e 1440 minutos. O novo valor passa a valer sem reiniciar o servidor.</span>
+          </div>
+        </section>
+
       </div>
 
       <aside class="cartao roxo resumo">
@@ -408,7 +426,7 @@
         <div class="linha"><span class="rotulo">Situação dos dados</span><span class="valor" id="info-status">—</span></div>
         <div class="linha"><span class="rotulo">Logo</span><span class="valor" id="info-logo">—</span></div>
         <div class="linha"><span class="rotulo">Telas ativas</span><span class="valor" id="info-telas">—</span></div>
-        <div class="linha"><span class="rotulo">Intervalo de atualização</span><span class="valor" id="info-intervalo">20 min</span></div>
+        <div class="linha"><span class="rotulo">Intervalo de atualização</span><span class="valor" id="info-intervalo">—</span></div>
 
         <div class="nota">
           <b>Como funciona:</b> o servidor consulta os endpoints públicos do CONASEMS e guarda a última coleta no
@@ -461,6 +479,8 @@
   const btnEscolher = $('#btn-escolher');
   const btnRemover = $('#btn-remover');
   const btnSalvar = $('#btn-salvar');
+  const campoIntervalo = $('#intervalo');
+  const infoIntervalo = $('#info-intervalo');
   const mensagem = $('#mensagem');
   const mensagemTexto = $('#mensagem-texto');
   const avisoColeta = $('#aviso-coleta');
@@ -624,6 +644,10 @@
     $('#info-coleta').textContent = dados.geradoEm ? formatarData(dados.geradoEm) : 'sem dados';
     $('#info-logo').textContent = cfg.logo ? 'enviado' : 'padrão do painel';
 
+    const intervalo = Number(cfg.intervaloMinutos) || 30;
+    campoIntervalo.value = intervalo;
+    infoIntervalo.textContent = `${intervalo} min`;
+
     const status = $('#info-status');
     if (!dados.geradoEm) {
       status.innerHTML = '<span class="status-dado erro">sem dados</span>';
@@ -774,6 +798,12 @@
       campo.focus();
       return;
     }
+    const intervalo = Number(campoIntervalo.value);
+    if (!Number.isInteger(intervalo) || intervalo < 5 || intervalo > 1440) {
+      mostrarMensagem('O intervalo deve ser um número inteiro entre 5 e 1440 minutos.', 'erro');
+      campoIntervalo.focus();
+      return;
+    }
 
     estado.salvando = true;
     btnSalvar.disabled = true;
@@ -791,6 +821,7 @@
           logoDataUrl: estado.logoData,
           removerLogo: estado.removerLogo,
           slides: estado.slides,
+          intervaloMinutos: intervalo,
         }),
       });
       const dados = await resposta.json();
@@ -830,6 +861,10 @@
     if (m) esconderMensagem();
   });
   campo.addEventListener('change', atualizarSelecionado);
+  campoIntervalo.addEventListener('input', () => {
+    const valor = Number(campoIntervalo.value);
+    infoIntervalo.textContent = Number.isInteger(valor) && valor > 0 ? `${valor} min` : '—';
+  });
 
   listaTelas.addEventListener('click', (evento) => {
     const botao = evento.target.closest('button[data-acao]');

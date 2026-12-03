@@ -39,6 +39,15 @@ RAIZ = Path(__file__).resolve().parent
 PASTA_DADOS = configuracao.PASTA_DADOS
 BANCO = PASTA_DADOS / "conasems.db"
 CACHE_JS = PASTA_DADOS / "cache.js"
+ARQ_PRODUCAO_VALIDA = PASTA_DADOS / "producao_ultima_valida.json"
+CAMPOS_PRODUCAO = ("medico", "enfermeiro", "odonto", "procedimentos", "visitas")
+TIPOS_PRODUCAO = {
+    "Medico": "medico",
+    "Enfermeiro": "enfermeiro",
+    "Odontologico": "odonto",
+    "Procedimento": "procedimentos",
+    "Domiciliar": "visitas",
+}
 
 URL_APS = f"{BASE}/atencao_basica/{IBGE}/{MUNICIPIO}/cit"
 URL_MAC = f"{BASE}/producao/{IBGE}/{MUNICIPIO}/cit"
@@ -1205,6 +1214,129 @@ def limpar_dados() -> None:
         finally:
             con.close()
     CACHE_JS.unlink(missing_ok=True)
+    ARQ_PRODUCAO_VALIDA.unlink(missing_ok=True)
+
+
+def _producao_tem_dados(producao: dict | None) -> bool:
+    """Verdadeiro quando ao menos um total de produção é maior que zero."""
+    if not isinstance(producao, dict):
+        return False
+    return any(inteiro(producao.get(campo)) > 0 for campo in CAMPOS_PRODUCAO)
+
+
+def _ler_producao_valida() -> dict | None:
+    try:
+        dados = json.loads(ARQ_PRODUCAO_VALIDA.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+    return dados if _producao_tem_dados(dados) else None
+
+
+def _gravar_producao_valida(producao: dict) -> None:
+    try:
+        PASTA_DADOS.mkdir(parents=True, exist_ok=True)
+        ARQ_PRODUCAO_VALIDA.write_text(
+            json.dumps(producao, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _populacao_painel() -> int:
+    """Lê a população usada pelo painel APS para calcular os indicadores por habitante."""
+    try:
+        html = http_get(URL_APS)
+    except Exception:  # noqa: BLE001
+        return 0
+    achado = re.search(r"const\s+populacao\s*=\s*(\d+)", html)
+    return inteiro(achado.group(1)) if achado else 0
+
+
+def _producao_do_historico() -> dict | None:
+    """Recupera a última competência com produção na série histórica do SIAPS.
+
+    Usado quando nem o arquivo local nem o payload anterior têm valores (por
+    exemplo, no primeiro deploy depois de uma competência publicada zerada).
+    """
+    try:
+        registros = json_post("producao.php?option=medianovo", {"ibge": IBGE, "tipo": "cit"}, URL_APS)
+    except Exception:  # noqa: BLE001
+        return None
+    if not isinstance(registros, list):
+        return None
+
+    por_data: dict[str, dict[str, int]] = defaultdict(dict)
+    for item in registros:
+        if not isinstance(item, dict):
+            continue
+        campo = TIPOS_PRODUCAO.get(str(item.get("Tipo") or "").strip())
+        data = str(item.get("Data") or "").strip()
+        if not campo or len(data) < 7:
+            continue
+        por_data[data][campo] = inteiro(item.get("MediaProducao"))
+
+    for data in sorted(por_data, reverse=True):
+        valores = por_data[data]
+        if not all(campo in valores for campo in CAMPOS_PRODUCAO):
+            continue
+        if not any(valores[campo] > 0 for campo in CAMPOS_PRODUCAO):
+            continue
+        producao = {campo: valores[campo] for campo in CAMPOS_PRODUCAO}
+        producao["ref"] = f"{data[5:7]}/{data[:4]}"
+        populacao = _populacao_painel()
+        if populacao:
+            producao["porHab"] = {
+                campo: arred(producao[campo] / populacao) for campo in CAMPOS_PRODUCAO
+            }
+        return producao
+    return None
+
+
+def _aplicar_fallback_producao(aps: dict, anterior: dict | None, avisos: list[str]) -> None:
+    """Mantém a última produção com valores quando a competência atual vem zerada.
+
+    O SIAPS publica a competência antes de carregar a produção. Nesse intervalo,
+    os totais chegam como zero. Em vez de exibir zeros, reaproveita a última
+    competência com valores e registra um aviso para conferência.
+    """
+    producao = aps.get("producao") or {}
+    if _producao_tem_dados(producao):
+        _gravar_producao_valida(producao)
+        return
+
+    candidatos = [
+        _ler_producao_valida(),
+        ((anterior or {}).get("aps") or {}).get("producao"),
+    ]
+    substituta = next((item for item in candidatos if _producao_tem_dados(item)), None)
+    origem = "local"
+    if not substituta:
+        substituta = _producao_do_historico()
+        origem = "histórico"
+    if not substituta:
+        return
+
+    ref_atual = str(producao.get("ref") or "").strip()
+    substituta = dict(substituta)
+    substituta["refSolicitada"] = ref_atual
+    substituta["retida"] = True
+    aps["producao"] = substituta
+
+    limpa = {chave: valor for chave, valor in substituta.items() if chave not in {"retida", "refSolicitada"}}
+    _gravar_producao_valida(limpa)
+
+    sufixo = " (recuperada da série histórica do SIAPS)" if origem == "histórico" else ""
+    if ref_atual:
+        avisos.append(
+            f"APS (produção): competência {ref_atual} sem dados no SIAPS; "
+            f"exibindo {substituta.get('ref', '—')}, a última com valores{sufixo}."
+        )
+    else:
+        avisos.append(
+            f"APS (produção): dados atuais indisponíveis; exibindo "
+            f"{substituta.get('ref', '—')}, a última competência com valores{sufixo}."
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -1217,7 +1349,9 @@ def coletar() -> dict:
     ambiente = aplicar_config(configuracao.ambiente(cfg))
     iniciado = datetime.now(fuso_local())
     avisos: list[str] = []
+    anterior = ler_ultimo_payload()
     aps = coletar_aps(avisos)
+    _aplicar_fallback_producao(aps, anterior, avisos)
     mac = coletar_mac(avisos)
     vigilancia = coletar_vigilancia(avisos)
     rede = coletar_rede(avisos)

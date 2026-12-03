@@ -53,7 +53,8 @@ import configuracao
 RAIZ = Path(__file__).resolve().parent
 PASTA_ASSETS = (RAIZ / "assets").resolve()
 PORTA_PADRAO = int(os.environ.get("PORT", "8090"))
-INTERVALO_MINUTOS = int(os.environ.get("PAINEL_INTERVALO_MINUTOS", "20"))
+INTERVALO_MINUTOS = configuracao.INTERVALO_PADRAO
+INTERVALO_FORCADO: int | None = None
 MINIMO_ENTRE_COLETAS = 180      # segundos entre coletas disparadas pela página
 LIMITE_CORPO = 6_000_000        # ~4,5 MB em base64 (logo de até 2,5 MB)
 SENHA_CONFIG = os.environ.get("PAINEL_SENHA", "saude123")
@@ -190,6 +191,16 @@ def deve_atualizar(payload: dict | None, minutos: int = 5) -> bool:
         return True
 
 
+def intervalo_atual() -> int:
+    """Intervalo efetivo: --intervalo, senão o valor salvo em /config."""
+    if INTERVALO_FORCADO:
+        return INTERVALO_FORCADO
+    try:
+        return configuracao.normalizar_intervalo(configuracao.carregar().get("intervaloMinutos"))
+    except Exception:  # noqa: BLE001
+        return INTERVALO_MINUTOS
+
+
 class Manipulador(BaseHTTPRequestHandler):
     server_version = "PainelConasems/2.0"
 
@@ -304,7 +315,7 @@ class Manipulador(BaseHTTPRequestHandler):
                     "ultimoErro": ESTADO["ultimo_erro"],
                     "geradoEm": dados.get("geradoEm"),
                     "online": dados.get("online", True),
-                    "intervaloMinutos": INTERVALO_MINUTOS,
+                    "intervaloMinutos": intervalo_atual(),
                 }
             )
             return
@@ -417,6 +428,25 @@ class Manipulador(BaseHTTPRequestHandler):
             if "slides" in corpo:
                 atual["slides"] = configuracao.normalizar_slides(corpo.get("slides"))
 
+            if "intervaloMinutos" in corpo:
+                try:
+                    intervalo = int(corpo.get("intervaloMinutos"))
+                except (TypeError, ValueError):
+                    self._json({"erro": "Intervalo de atualização inválido."}, 400)
+                    return
+                if not (configuracao.INTERVALO_MIN <= intervalo <= configuracao.INTERVALO_MAX):
+                    self._json(
+                        {
+                            "erro": (
+                                "O intervalo deve ficar entre "
+                                f"{configuracao.INTERVALO_MIN} e {configuracao.INTERVALO_MAX} minutos."
+                            )
+                        },
+                        400,
+                    )
+                    return
+                atual["intervaloMinutos"] = intervalo
+
             try:
                 if corpo.get("logoDataUrl"):
                     atual = configuracao.salvar_logo(atual, corpo["logoDataUrl"])
@@ -457,27 +487,33 @@ class Manipulador(BaseHTTPRequestHandler):
             self._json(resposta, 200 if dados else 502)
 
 
-def ciclo_de_fundo(intervalo_minutos: int) -> None:
+def ciclo_de_fundo() -> None:
+    """Atualiza em segundo plano, relendo o intervalo salvo a cada verificação."""
+    ultima = time.time()
     while True:
-        time.sleep(intervalo_minutos * 60)
+        time.sleep(15)
+        if (time.time() - ultima) < intervalo_atual() * 60:
+            continue
         try:
             atualizar(forcar=True)
         except Exception as erro:  # noqa: BLE001
             print(f"Falha na atualização de fundo: {erro}", file=sys.stderr)
+        ultima = time.time()
 
 
 def main() -> int:
-    global INTERVALO_MINUTOS
+    global INTERVALO_FORCADO
 
     parser = argparse.ArgumentParser(description="Painel CONASEMS - APS, MAC e Vigilância")
     parser.add_argument("--porta", type=int, default=PORTA_PADRAO)
     parser.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
-    parser.add_argument("--intervalo", type=int, default=INTERVALO_MINUTOS, help="minutos entre atualizações automáticas")
+    parser.add_argument("--intervalo", type=int, default=None, help="minutos entre atualizações automáticas (sobrepõe /config)")
     parser.add_argument("--tv", action="store_true", help="não abre o navegador (modo TV)")
     parser.add_argument("--abrir", action="store_true", default=False, help="abre o navegador ao iniciar")
     args = parser.parse_args()
 
-    INTERVALO_MINUTOS = max(1, args.intervalo)
+    if args.intervalo is not None:
+        INTERVALO_FORCADO = max(1, args.intervalo)
 
     try:
         if hasattr(sys.stdout, "reconfigure"):
@@ -493,13 +529,13 @@ def main() -> int:
         print("Banco vazio - realizando a primeira coleta...")
         atualizar(forcar=True)
 
-    threading.Thread(target=ciclo_de_fundo, args=(INTERVALO_MINUTOS,), daemon=True).start()
+    threading.Thread(target=ciclo_de_fundo, daemon=True).start()
 
     servidor = ThreadingHTTPServer((args.host, args.porta), Manipulador)
     endereco = f"http://localhost:{args.porta}/"
     print(f"Painel de {municipio['nome']}/{municipio['uf']} disponível em {endereco}")
     print(f"Configuração: {endereco}config (protegida por senha)")
-    print(f"Atualização automática a cada {INTERVALO_MINUTOS} min. Ctrl+C para encerrar.")
+    print(f"Atualização automática a cada {intervalo_atual()} min. Ctrl+C para encerrar.")
 
     if not args.tv:
         threading.Timer(1.2, lambda: webbrowser.open(endereco)).start()

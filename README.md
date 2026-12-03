@@ -14,9 +14,9 @@ configuração, sem editar código.
 - Sem dependências externas: apenas **Python 3.10+** (biblioteca padrão) e um navegador.
 - Roda no **Windows** com os iniciadores `.bat` ou em **Linux/Docker**, inclusive em um
   servidor interno com **Coolify**.
-- 10 telas: capa, cobertura APS, produção APS, financiamento APS, visitas dos ACS,
-  credenciamento/cofinanciamento, teto MAC, produção SIA/SIH, oncologia/saúde mental e
-  vigilância em saúde.
+- 11 telas: capa, cobertura APS, produção APS, financiamento APS, visitas dos ACS,
+  credenciamento/cofinanciamento, teto MAC, produção SIA/SIH, oncologia/saúde mental,
+  vigilância em saúde e rede assistencial.
 
 ---
 
@@ -52,7 +52,7 @@ Uso manual:
 cd painel-conasems
 python servidor.py                 :: abre o navegador automaticamente
 python servidor.py --tv            :: modo TV (nao abre o navegador)
-python servidor.py --porta 8090 --intervalo 20 --host 127.0.0.1
+python servidor.py --porta 8090 --intervalo 30 --host 127.0.0.1
 python coletor.py                  :: apenas coleta e grava os dados
 ```
 
@@ -131,7 +131,7 @@ docker compose down           # parar (o volume de dados permanece)
 docker build -t painel-conasems .
 docker run -d --name painel-conasems \
   -p 8090:8090 \
-  -e PAINEL_INTERVALO_MINUTOS=20 \
+  -e PAINEL_INTERVALO_MINUTOS=30 \
   -v painel-dados:/app/dados \
   --restart unless-stopped \
   painel-conasems
@@ -175,7 +175,7 @@ Observações para o Coolify:
 | --- | --- | --- |
 | `PORT` | `8090` | Porta HTTP (também pode usar `--porta`). |
 | `HOST` | `127.0.0.1` no Windows; `0.0.0.0` na imagem | Interface de escuta. |
-| `PAINEL_INTERVALO_MINUTOS` | `20` | Intervalo da atualização automática em segundo plano. |
+| `PAINEL_INTERVALO_MINUTOS` | `30` | Intervalo inicial da atualização automática. Depois pode ser alterado em `/config`. |
 | `PAINEL_DADOS` | `./dados` (ou `/app/dados` na imagem) | Pasta do banco, cache, configuração e logo. |
 | `PAINEL_IBGE` | `4102406` | IBGE inicial, usado só quando ainda não existe `config.json`. |
 | `PAINEL_MUNICIPIO` | `Bandeirantes` | Nome inicial do município. |
@@ -226,8 +226,19 @@ No Windows, basta copiar a pasta `dados/` com o servidor parado.
 2. O servidor só dispara uma nova coleta se a última tiver mais de ~5 minutos; entre duas
    coletas existe um intervalo mínimo de **180 segundos** para não sobrecarregar o CONASEMS.
 3. Com a página aberta, ela consulta o servidor a cada **3 minutos**.
-4. Em paralelo, o servidor atualiza sozinho a cada **20 minutos** (configurável).
+4. Em paralelo, o servidor atualiza sozinho a cada **30 minutos** (configurável em `/config`, entre 5 e 1440 minutos).
 5. Toda coleta é gravada no SQLite **e** regravada em `dados/cache.js`.
+
+### Competência da APS ainda sem produção
+
+Quando o SIAPS abre uma nova competência antes de carregar a produção, os totais
+chegam como zero. O coletor detecta esse caso e mantém a última competência com
+valores, gravada em `dados/producao_ultima_valida.json`. Se ainda não houver esse
+arquivo nem dados anteriores válidos, consulta a série histórica oficial
+(`producao.php?option=medianovo`) e recupera a última competência com valores.
+A tela mostra um aviso com a competência solicitada e a competência exibida.
+Assim que a fonte publicar os números, a coleta seguinte volta a usar a
+competência nova automaticamente.
 
 ### Funcionamento offline
 
@@ -245,7 +256,7 @@ No Windows, basta copiar a pasta `dados/` com o servidor parado.
 | Método | Rota | Descrição |
 | --- | --- | --- |
 | `GET` | `/` | Painel para TV. |
-| `GET` | `/config` | Página de configuração (município e logo). |
+| `GET` | `/config` | Página de configuração (município, logo, telas e intervalo). |
 | `GET` | `/api/dados` | Último resumo salvo; `?refresh=1` atualiza se estiver velho; `?force=1` força a coleta. |
 | `GET` | `/api/status` | Situação do servidor, coleta, município e intervalo. Usado no healthcheck. |
 | `GET` | `/api/config` | Configuração atual e situação da última coleta. |
@@ -253,7 +264,7 @@ No Windows, basta copiar a pasta `dados/` com o servidor parado.
 | `GET` | `/api/sessao` | Informa se a sessão de configuração está autenticada. |
 | `POST` | `/api/login` | Valida a senha (`saude123` por padrão) e cria a sessão (cookie `painel_sessao`). |
 | `POST` | `/api/logout` | Encerra a sessão de configuração. |
-| `POST` | `/api/config` | Salva município, logo e ordem/ativação das telas (requer sessão ativa). |
+| `POST` | `/api/config` | Salva município, logo, ordem/ativação das telas e intervalo de atualização (requer sessão ativa). |
 | `GET` | `/api/atualizar` | Força uma coleta agora. |
 
 Exemplo de `POST /api/config`:
@@ -267,7 +278,8 @@ Exemplo de `POST /api/config`:
     {"id": "capa", "ativo": true},
     {"id": "cobertura", "ativo": true},
     {"id": "producao-aps", "ativo": false}
-  ]
+  ],
+  "intervaloMinutos": 30
 }
 ```
 
@@ -280,10 +292,10 @@ Use `"removerLogo": true` (sem `logoDataUrl`) para apagar o logo.
 ```
 painel-conasems/
 ├─ index.html            Painel + sprite de ícones SVG
-├─ config.html           Página de configuração (município e logo)
+├─ config.html           Página de configuração (município, logo, telas e intervalo)
 ├─ assets/
 │  ├─ estilo.css         Tokens visuais, cartões, gráficos, animações, responsivo
-│  ├─ app.js             Montagem das 10 telas, gráficos SVG, navegação e cache
+│  ├─ app.js             Montagem das 11 telas, gráficos SVG, navegação e cache
 │  └─ municipios.json    Base do IBGE (5.571 municípios)
 ├─ dados/                Runtime: SQLite, cache, config e logo (volume Docker)
 ├─ configuracao.py       Configuração, lista IBGE, URLs, logo e config.js

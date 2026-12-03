@@ -36,6 +36,14 @@ BASE_CONASEMS = "https://paineis.conasems.org.br"
 MUNICIPIO_PADRAO = {"nome": "Bandeirantes", "uf": "PR", "ibge": "4102406"}
 LOGO_MAXIMO = 2_500_000  # 2,5 MB
 
+INTERVALO_MIN = 5
+INTERVALO_MAX = 1440
+try:
+    INTERVALO_PADRAO = int(os.environ.get("PAINEL_INTERVALO_MINUTOS", "30") or 30)
+except ValueError:
+    INTERVALO_PADRAO = 30
+INTERVALO_PADRAO = max(INTERVALO_MIN, min(INTERVALO_MAX, INTERVALO_PADRAO))
+
 # Telas do painel, na ordem padrão. Os IDs são usados pelo app.js e pela
 # configuração salva (ordem e telas ativas).
 SLIDES = [
@@ -116,6 +124,15 @@ def buscar_municipio(ibge: str) -> dict | None:
     return _indice().get(str(ibge or "").strip())
 
 
+def normalizar_intervalo(valor) -> int:
+    """Valida o intervalo de atualização em minutos (5 a 1440)."""
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError):
+        return INTERVALO_PADRAO
+    return max(INTERVALO_MIN, min(INTERVALO_MAX, numero))
+
+
 def slides_padrao() -> list[dict]:
     return [{"id": item["id"], "ativo": True} for item in SLIDES]
 
@@ -170,6 +187,7 @@ def carregar() -> dict:
         "logo": None,
         "logoAtualizadoEm": None,
         "slides": slides_padrao(),
+        "intervaloMinutos": INTERVALO_PADRAO,
         "atualizadoEm": None,
     }
 
@@ -192,6 +210,7 @@ def carregar() -> dict:
                 else:
                     cfg["logoAtualizadoEm"] = None
             cfg["slides"] = normalizar_slides(salvo.get("slides"))
+            cfg["intervaloMinutos"] = normalizar_intervalo(salvo.get("intervaloMinutos"))
             cfg["atualizadoEm"] = salvo.get("atualizadoEm")
     return cfg
 
@@ -210,6 +229,7 @@ def salvar(cfg: dict) -> dict:
         "logo": logo,
         "logoAtualizadoEm": cfg.get("logoAtualizadoEm"),
         "slides": normalizar_slides(cfg.get("slides")),
+        "intervaloMinutos": normalizar_intervalo(cfg.get("intervaloMinutos")),
         "atualizadoEm": agora_iso(),
     }
     PASTA_DADOS.mkdir(parents=True, exist_ok=True)
@@ -228,6 +248,7 @@ def gravar_js(cfg: dict) -> None:
         "logo": cfg.get("logo"),
         "logoVersao": cfg.get("logoAtualizadoEm"),
         "slides": normalizar_slides(cfg.get("slides")),
+        "intervaloMinutos": normalizar_intervalo(cfg.get("intervaloMinutos")),
         "atualizadoEm": cfg.get("atualizadoEm"),
     }
     PASTA_DADOS.mkdir(parents=True, exist_ok=True)
@@ -247,6 +268,7 @@ def resumo(cfg: dict | None = None) -> dict:
         "logo": cfg.get("logo"),
         "logoVersao": cfg.get("logoAtualizadoEm"),
         "slides": cfg.get("slides") or slides_padrao(),
+        "intervaloMinutos": normalizar_intervalo(cfg.get("intervaloMinutos")),
         "atualizadoEm": cfg.get("atualizadoEm"),
     }
 

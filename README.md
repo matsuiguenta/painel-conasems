@@ -311,6 +311,34 @@ painel-conasems/
 └─ README.md
 ```
 
+---
+
+## Capturas dos slides (Exemplo)
+
+A seguir, as 11 telas do painel como aparecerão na TV, com dados fictícios de demonstração.
+As imagens mostram o layout e os componentes gráficos; os valores são exemplos e não
+representam o município real. Verifique o documento [`ORIGEM_DADOS.md`](ORIGEM_DADOS.md) para
+a origem oficial de cada informação.
+
+| # | Tela | Visual |
+|---|------|--------|
+| 1 | Capa — visão geral | ![01-capa](docs/img/slides/01-capa.png) |
+| 2 | Cobertura da APS | ![02-cobertura](docs/img/slides/02-cobertura.png) |
+| 3 | Produção da APS | ![03-producao-aps](docs/img/slides/03-producao-aps.png) |
+| 4 | Financiamento da APS | ![04-financiamento-aps](docs/img/slides/04-financiamento-aps.png) |
+| 5 | Visitas domiciliares dos ACS | ![05-visitas-acs](docs/img/slides/05-visitas-acs.png) |
+| 6 | Credenciamento e cofinanciamento | ![06-credenciamento](docs/img/slides/06-credenciamento.png) |
+| 7 | Teto MAC e produção | ![07-mac-teto](docs/img/slides/07-mac-teto.png) |
+| 8 | SIA/SIH | ![08-sia-sih](docs/img/slides/08-sia-sih.png) |
+| 9 | Oncologia e Saúde Mental | ![09-onco-mental](docs/img/slides/09-onco-mental.png) |
+| 10 | Vigilância em Saúde | ![10-vigilancia](docs/img/slides/10-vigilancia.png) |
+| 11 | Rede Assistencial | ![11-rede](docs/img/slides/11-rede.png) |
+
+*Os dados são fictícios de demonstração (município `Cidade Modelo - BR`, IBGE `0000000`).
+Verifique o documento [`ORIGEM_DADOS.md`](ORIGEM_DADOS.md) para a origem oficial de cada informação.*
+
+---
+
 ### Banco de dados (SQLite)
 
 | Tabela | Conteúdo |
@@ -376,34 +404,6 @@ CONASEMS.
 | TV apaga a tela | Ajuste as configurações de energia do Windows (ou do dispositivo) para “nunca suspender”. |
 
 ---
-
-## Créditos
-
-Desenvolvido com ❤️ por **Rogério Matsui Guenta**
-
-## Capturas dos slides (README)
-
-A seguir, as 11 telas do painel como aparecerão na TV, com dados fictícios de demonstração.
-As imagens mostram o layout e os componentes gráficos; os valores são exemplos e não
-representam o município real. Verifique o documento [`ORIGEM_DADOS.md`](ORIGEM_DADOS.md) para
-a origem oficial de cada informação.
-
-| # | Tela | Visual |
-|---|------|--------|
-| 1 | Capa — visão geral | ![01-capa](docs/img/slides/01-capa.png) |
-| 2 | Cobertura da APS | ![02-cobertura](docs/img/slides/02-cobertura.png) |
-| 3 | Produção da APS | ![03-producao-aps](docs/img/slides/03-producao-aps.png) |
-| 4 | Financiamento da APS | ![04-financiamento-aps](docs/img/slides/04-financiamento-aps.png) |
-| 5 | Visitas domiciliares dos ACS | ![05-visitas-acs](docs/img/slides/05-visitas-acs.png) |
-| 6 | Credenciamento e cofinanciamento | ![06-credenciamento](docs/img/slides/06-credenciamento.png) |
-| 7 | Teto MAC e produção | ![07-mac-teto](docs/img/slides/07-mac-teto.png) |
-| 8 | SIA/SIH | ![08-sia-sih](docs/img/slides/08-sia-sih.png) |
-| 9 | Oncologia e Saúde Mental | ![09-onco-mental](docs/img/slides/09-onco-mental.png) |
-| 10 | Vigilância em Saúde | ![10-vigilancia](docs/img/slides/10-vigilancia.png) |
-| 11 | Rede Assistencial | ![11-rede](docs/img/slides/11-rede.png) |
-
-*Os dados são fictícios de demonstração (município `Cidade Modelo - BR`, IBGE `0000000`).
-Verifique o documento [`ORIGEM_DADOS.md`](ORIGEM_DADOS.md) para a origem oficial de cada informação.*
 
 Desenvolvido com ❤️ por **Rogério Matsui Guenta**
 
